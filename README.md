@@ -11,9 +11,9 @@ High-speed, byte-exact last-line deduplicator for Node.js 22 built for the [make
 Key implementation details:
 - Plain JavaScript in `main.ts` with zero TypeScript annotations and CommonJS `require('node:fs')` only to avoid ESM loader and type-stripping overhead on Node 22.
 - Single-line fast path using `Buffer.prototype.indexOf(10)`.
-- Backward byte scan (switching to `lastIndexOf(10)` for lines longer than 32 bytes) with L1-sized exact bitsets for 1-byte and 2-byte lines.
-- Single tagged-start open-addressing `Uint32Array` hash table for lines of length >= 3, sized to avoid rehashing on typical inputs while dynamically doubling at `0.625` load factor, with unrolled `<= 8`-byte hashing, 32-bit word hashing for longer lines, and full byte-equality verification on every candidate match.
-- In-place forward compaction with zero output buffer allocation.
+- Fused single-pass backward scan and hashing for lines shorter than 64 bytes (falling back to `lastIndexOf(10)` and 32-bit word hashing for longer lines), with L1-sized exact bitsets for 1-byte and 2-byte lines.
+- Single tagged-start open-addressing `Int32Array` hash table for lines of length >= 3, packing a `6–9`-bit hash tag with the line's compacted `writePos + 1` offset (avoiding unsigned-32 boxing and rehashing up to ~655k unique lines, while dynamically doubling at `0.625` load factor), with full byte-for-byte equality verification on every candidate match.
+- Backward in-place compaction from `writePos = buf.length` with zero `keptStart` array and zero second output `Buffer` allocation, written out in a single `writeFileSync` call.
 
 ## Run it
 
